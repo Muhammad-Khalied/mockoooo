@@ -22,13 +22,22 @@ const designController = {
       const limit = parseInt(req.query.limit) || 20;
       const skip = (page - 1) * limit;
 
+      // PERFORMANCE FIX: Exclude canvasData from list queries to improve loading speed
+      // canvasData can be hundreds of KB per design - only fetch it when opening a specific design
       const designs = await Design.find({ userId })
         .sort({ updatedAt: -1 })
         .skip(skip)
         .limit(limit)
-        .select("_id name width height category isPremium tags thumbnail createdAt updatedAt canvasData"); // Include canvasData for previews
+        .select("_id name width height category isPremium tags thumbnail createdAt updatedAt") // Removed canvasData
+        .lean(); // Use lean() for faster queries - returns plain JavaScript objects
 
       const total = await Design.countDocuments({ userId });
+
+      // Add cache headers for better performance
+      res.set({
+        'Cache-Control': 'private, max-age=60', // Cache for 1 minute
+        'ETag': `designs-${userId}-${page}-${Date.now()}` // Add ETag for conditional requests
+      });
 
       res.status(200).json({
         success: true,
@@ -383,11 +392,12 @@ const designController = {
       const limit = parseInt(req.query.limit) || 20;
       const skip = (page - 1) * limit;
 
+      // PERFORMANCE FIX: Exclude canvasData from list queries
       const designs = await Design.find({ userId, category })
         .sort({ updatedAt: -1 })
         .skip(skip)
         .limit(limit)
-        .select("_id name width height category isPremium tags thumbnail createdAt updatedAt canvasData"); // Include canvasData for previews
+        .select("_id name width height category isPremium tags thumbnail createdAt updatedAt"); // Removed canvasData
 
       const total = await Design.countDocuments({ userId, category });
 
